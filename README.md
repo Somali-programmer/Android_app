@@ -1,54 +1,23 @@
-# TaskFlow — Native Android Full-Stack Learning Project
+# TaskFlow — Native Android Task Manager
 
-TaskFlow is the first native Android project in a structured, build-first learning path toward full-stack software engineering.
+TaskFlow is a native Android personal task management application built with Kotlin, Jetpack Compose, Material 3, Room, and DataStore.
 
-The application will let users register, sign in, and manage personal tasks. It is intentionally scoped as a small but realistic product so that Android UI, application architecture, backend integration, database design, authentication, and security can be learned through implementation.
+## Implemented Features
 
-## Project direction
+- **Local Authentication & Session Handling**: Create an account, sign in, sign out, and persist the active session across restarts with salted `PBKDF2WithHmacSHA256` password hashing.
+- **Task List & Progress Overview**: View personal tasks with a completion summary card, search bar, sort options (recently updated, due date, priority), and status filter chips (`All`, `Pending`, `In Progress`, `Completed`).
+- **Task CRUD & Details**: Create, edit, delete (with confirmation dialog), quick-cycle task status, assign priority (`Low`, `Medium`, `High`), and attach due dates via a date picker.
+- **User Profile**: View task breakdown chart (custom Canvas ring), edit display name and bio, switch theme mode (`System`, `Light`, `Dark`), and sign out.
+- **Adaptive Layout**: Supports compact phones (`NavigationBar` + full-screen detail) as well as wider screens (`NavigationRail` + list-detail split pane).
 
-- **Platform:** Native Android
-- **Language:** Kotlin
-- **UI:** Jetpack Compose
-- **Architecture target:** MVVM with a Repository boundary; introduce domain/use-case abstractions when justified
-- **Backend:** Supabase
-- **Database:** PostgreSQL
-- **Version control:** GitHub
-- **Primary development constraint:** Android phone only; no desktop computer assumed
+## Architecture
 
-## Start here
+- **UI**: Jetpack Compose + Material 3 with local bundled Google Fonts (`Outfit`, `Plus Jakarta Sans`, `JetBrains Mono`) and edge-to-edge inset handling.
+- **State & Navigation**: MVVM (`ViewModel` + `StateFlow` / `collectAsStateWithLifecycle`) and type-safe Navigation Compose routes (`@Serializable`).
+- **Persistence**: Room (`users` and `tasks` tables with per-user foreign key isolation) and DataStore Preferences (active session and theme preference).
+- **Repository Boundary**: `AuthRepository` and `TaskRepository` interfaces isolate local storage so a remote backend (such as Supabase/PostgreSQL or Firebase) can be swapped in cleanly later.
 
-1. Read [Project Roadmap](docs/PROJECT_ROADMAP.md).
-2. Read [Architecture Plan](docs/ARCHITECTURE.md).
-3. Read [Database and Security Plan](docs/DATABASE_SECURITY.md).
-4. Read [Mobile-Only Workflow](docs/MOBILE_WORKFLOW.md).
-5. Track execution in [Project Progress](docs/PROJECT_PROGRESS.md).
-6. Review decisions in [Architecture Decision Log](docs/DECISIONS.md).
+## Limitations & Notes
 
-## Scope
-
-### Version 1
-
-- Authentication: sign up, sign in, sign out, and session handling
-- Task list and task details
-- Create, edit, and delete tasks
-- Task statuses: Pending, In Progress, and Completed
-- Basic user profile
-
-### Explicitly deferred
-
-Offline-first synchronization, realtime subscriptions, push notifications, file uploads, advanced analytics, and iOS support are not part of the first release. They may be considered after the core application is tested and understood.
-
-## Engineering principles
-
-- Build a working vertical slice before expanding features.
-- Treat AI-generated code as a draft that must be reviewed and understood.
-- Keep secrets and privileged backend keys out of the mobile application.
-- Enforce user data isolation with PostgreSQL Row Level Security (RLS).
-- Verify current Android and Supabase documentation before selecting dependency versions or implementing integrations.
-- Keep changes small, documented, and traceable through Git commits.
-
-## Current status
-
-The repository is being prepared with planning and governance documents. Android source code, Supabase schema, and release artifacts have not yet been implemented.
-
-See [Project Progress](docs/PROJECT_PROGRESS.md) for the authoritative status.
+- **Local-only storage**: Firebase setup was declined, so accounts and tasks are stored on-device only without cloud sync across devices.
+- **Deferred items**: Remote backend sync, realtime updates, push notifications, file attachments, and analytics remain outside v1 scope.

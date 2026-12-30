@@ -1,0 +1,6 @@
+{
+  "name": "TaskFlow",
+  "description": "Personal task management app with authentication, task statuses (Pending, In Progress, Completed), details, and profile management backed by Firebase Firestore.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

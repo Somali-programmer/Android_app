@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TaskFlow</string>
+
+    <!-- Navigation -->
+    <string name="nav_tasks">Tasks</string>
+    <string name="nav_profile">Profile</string>
+
+    <!-- Auth Screen -->
+    <string name="auth_brand_tagline">Calm, structured focus for your personal tasks.</string>
+    <string name="auth_tab_sign_in">Sign In</string>
+    <string name="auth_tab_sign_up">Create Account</string>
+    <string name="auth_label_full_name">Full name</string>
+    <string name="auth_label_email">Email address</string>
+    <string name="auth_label_password">Password</string>
+    <string name="auth_label_confirm_password">Confirm password</string>
+    <string name="auth_action_sign_in">Sign in to TaskFlow</string>
+    <string name="auth_action_sign_up">Create account</string>
+    <string name="auth_local_notice_title">On-device storage active</string>
+    <string name="auth_local_notice_body">Accounts and tasks are stored privately on this device using Room. Cloud sync is unavailable without Firebase setup.</string>
+    <string name="auth_hero_content_desc">TaskFlow layered teal abstract illustration</string>
+    <string name="auth_toggle_password_show">Show password</string>
+    <string name="auth_toggle_password_hide">Hide password</string>
+    <string name="auth_switch_to_sign_up">New to TaskFlow? Create an account</string>
+    <string name="auth_switch_to_sign_in">Already have an account? Sign in</string>
+
+    <!-- Auth Errors -->
+    <string name="auth_error_name_required">Please enter your full name.</string>
+    <string name="auth_error_email_invalid">Please enter a valid email address.</string>
+    <string name="auth_error_password_short">Password must be at least 6 characters.</string>
+    <string name="auth_error_password_mismatch">Passwords do not match.</string>
+    <string name="auth_error_email_exists">An account with this email already exists on this device.</string>
+    <string name="auth_error_invalid_credentials">Email or password is incorrect.</string>
+    <string name="auth_error_generic">Something went wrong. Please try again.</string>
+
+    <!-- Task Status & Priority -->
+    <string name="status_all">All</string>
+    <string name="status_pending">Pending</string>
+    <string name="status_in_progress">In Progress</string>
+    <string name="status_completed">Completed</string>
+    <string name="priority_low">Low</string>
+    <string name="priority_medium">Medium</string>
+    <string name="priority_high">High</string>
+
+    <!-- Tasks Screen -->
+    <string name="tasks_greeting">Hello, %1$s</string>
+    <string name="tasks_summary_title">Your Progress</string>
+    <string name="tasks_summary_subtitle">%1$d of %2$d completed</string>
+    <string name="tasks_search_placeholder">Search tasks…</string>
+    <string name="tasks_search_clear">Clear search</string>
+    <string name="tasks_add_fab">New task</string>
+    <string name="tasks_empty_title">A clear slate awaits</string>
+    <string name="tasks_empty_subtitle">Add your first task to organize your day and track progress from Pending to Completed.</string>
+    <string name="tasks_filtered_empty_title">No matching tasks</string>
+    <string name="tasks_filtered_empty_subtitle">Try clearing your search or choosing another status filter.</string>
+    <string name="tasks_empty_image_desc">Minimal checklist card illustration</string>
+    <string name="tasks_cycle_status_desc">Advance task status</string>
+    <string name="tasks_due_label">Due %1$s</string>
+    <string name="tasks_overdue_label">Overdue · %1$s</string>
+    <string name="tasks_due_today">Due today</string>
+    <string name="tasks_due_tomorrow">Due tomorrow</string>
+    <string name="tasks_no_due_date">No due date</string>
+    <string name="tasks_sort_updated">Recently updated</string>
+    <string name="tasks_sort_due">Due date</string>
+    <string name="tasks_sort_priority">Priority</string>
+    <string name="tasks_sort_desc">Sort tasks</string>
+    <string name="tasks_detail_placeholder_title">Select a task</string>
+    <string name="tasks_detail_placeholder_subtitle">Choose any task from the list to view details, update status, or edit.</string>
+    <string name="tasks_action_reset_filters">Reset filters</string>
+    <string name="tasks_status_updated">Moved to %1$s</string>
+    <string name="tasks_task_deleted">Task deleted</string>
+    <string name="tasks_task_saved">Task saved</string>
+
+    <!-- Task Editor Sheet -->
+    <string name="editor_create_title">Create task</string>
+    <string name="editor_edit_title">Edit task</string>
+    <string name="editor_label_title">Task title</string>
+    <string name="editor_hint_title">What needs to be done?</string>
+    <string name="editor_label_description">Notes &amp; details</string>
+    <string name="editor_hint_description">Add context, steps, or links…</string>
+    <string name="editor_label_status">Status</string>
+    <string name="editor_label_priority">Priority</string>
+    <string name="editor_label_due_date">Due date</string>
+    <string name="editor_pick_date">Choose date</string>
+    <string name="editor_clear_date">Remove due date</string>
+    <string name="editor_action_save">Save task</string>
+    <string name="editor_action_create">Add task</string>
+    <string name="editor_action_cancel">Cancel</string>
+    <string name="editor_error_title_required">Task title cannot be empty.</string>
+    <string name="editor_close_desc">Close editor</string>
+
+    <!-- Task Detail Screen -->
+    <string name="detail_title">Task details</string>
+    <string name="detail_back_desc">Back to tasks</string>
+    <string name="detail_edit_desc">Edit task</string>
+    <string name="detail_delete_desc">Delete task</string>
+    <string name="detail_status_section">Current status</string>
+    <string name="detail_notes_section">Notes</string>
+    <string name="detail_no_notes">No additional notes added yet. Tap edit to capture details or next steps.</string>
+    <string name="detail_metadata_section">Details</string>
+    <string name="detail_priority_label">Priority</string>
+    <string name="detail_due_label">Due date</string>
+    <string name="detail_created_label">Created</string>
+    <string name="detail_updated_label">Last updated</string>
+    <string name="detail_not_found_title">Task not found</string>
+    <string name="detail_not_found_subtitle">This task may have been deleted.</string>
+    <string name="detail_action_delete">Delete task</string>
+    <string name="detail_action_edit">Edit task</string>
+
+    <!-- Delete Dialog -->
+    <string name="delete_dialog_title">Delete this task?</string>
+    <string name="delete_dialog_message">\"%1$s\" will be permanently removed from your device.</string>
+    <string name="delete_dialog_confirm">Delete</string>
+    <string name="delete_dialog_cancel">Keep task</string>
+
+    <!-- Profile Screen -->
+    <string name="profile_title">Profile</string>
+    <string name="profile_member_since">Member since %1$s</string>
+    <string name="profile_stats_title">Task overview</string>
+    <string name="profile_total_tasks">Total</string>
+    <string name="profile_completion_rate">%1$d%% done</string>
+    <string name="profile_section_account">Account details</string>
+    <string name="profile_edit_name">Display name</string>
+    <string name="profile_edit_bio">Focus goal / bio</string>
+    <string name="profile_bio_placeholder">Add a short focus note…</string>
+    <string name="profile_action_save">Save profile</string>
+    <string name="profile_saved_message">Profile updated</string>
+    <string name="profile_section_appearance">Appearance</string>
+    <string name="profile_theme_system">System</string>
+    <string name="profile_theme_light">Light</string>
+    <string name="profile_theme_dark">Dark</string>
+    <string name="profile_section_storage">Storage &amp; architecture</string>
+    <string name="profile_storage_body">TaskFlow is currently running in local-only mode with Room + DataStore. Data persists on this device and uses a repository boundary ready for remote sync.</string>
+    <string name="profile_action_sign_out">Sign out</string>
+    <string name="profile_sign_out_title">Sign out of TaskFlow?</string>
+    <string name="profile_sign_out_message">Your tasks remain safely stored on this device for when you sign back in.</string>
+    <string name="profile_sign_out_confirm">Sign out</string>
+    <string name="profile_sign_out_cancel">Stay signed in</string>
+</resources>
