@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +20,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.CheckBox
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Schedule
@@ -42,6 +46,7 @@ import com.example.model.TaskItem
 import com.example.model.TaskStatus
 import com.example.ui.theme.LocalTaskFlowColors
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TaskCard(
     task: TaskItem,
@@ -82,7 +87,6 @@ fun TaskCard(
                 .height(IntrinsicSize.Min),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Editorial left status accent bar
             Box(
                 modifier = Modifier
                     .width(4.dp)
@@ -148,16 +152,36 @@ fun TaskCard(
                     )
                 }
 
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically
                 ) {
                     StatusBadge(status = task.status)
 
+                    if (task.totalSubtasksCount > 0) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.CheckBox,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "${task.completedSubtasksCount}/${task.totalSubtasksCount}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
                     task.dueDateMillis?.let { dueMillis ->
                         val isOverdue = !isCompleted && DateFormatter.isOverdue(dueMillis)
-                        val dueText = when {
+                        val baseDue = when {
                             isOverdue -> stringResource(
                                 R.string.tasks_overdue_label,
                                 DateFormatter.formatShortDate(dueMillis)
@@ -169,12 +193,19 @@ fun TaskCard(
                                 DateFormatter.formatShortDate(dueMillis)
                             )
                         }
+                        val timeSuffix = task.dueTimeMinutes?.let {
+                            " · ${DateFormatter.formatTimeOfDay(it)}"
+                        } ?: ""
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.CalendarToday,
+                                imageVector = if (task.reminderEnabled && !isCompleted) {
+                                    Icons.Outlined.NotificationsActive
+                                } else {
+                                    Icons.Outlined.CalendarToday
+                                },
                                 contentDescription = null,
                                 tint = if (isOverdue) {
                                     MaterialTheme.colorScheme.error
@@ -184,7 +215,7 @@ fun TaskCard(
                                 modifier = Modifier.size(13.dp)
                             )
                             Text(
-                                text = dueText,
+                                text = "$baseDue$timeSuffix",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (isOverdue) {
                                     MaterialTheme.colorScheme.error

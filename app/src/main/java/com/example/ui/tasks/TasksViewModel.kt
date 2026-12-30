@@ -23,9 +23,13 @@ enum class TaskSortOption {
 }
 
 sealed interface TasksEvent {
-    data class StatusUpdated(val status: TaskStatus) : TasksEvent
+    data class StatusUpdated(
+        val taskId: Long,
+        val previousStatus: TaskStatus,
+        val newStatus: TaskStatus
+    ) : TasksEvent
     data object TaskSaved : TasksEvent
-    data object TaskDeleted : TasksEvent
+    data class TaskDeleted(val snapshot: TaskItem) : TasksEvent
     data class Error(val message: String) : TasksEvent
 }
 
@@ -70,13 +74,15 @@ class TasksViewModel(
             val matchesStatus = statusFilter == null || task.status == statusFilter
             val matchesQuery = trimmedQuery.isEmpty() ||
                 task.title.lowercase().contains(trimmedQuery) ||
-                task.description.lowercase().contains(trimmedQuery)
+                task.description.lowercase().contains(trimmedQuery) ||
+                task.subtasks.any { it.title.lowercase().contains(trimmedQuery) }
             matchesStatus && matchesQuery
         }
         val sorted = when (sort) {
             TaskSortOption.RECENTLY_UPDATED -> filtered.sortedByDescending { it.updatedAt }
             TaskSortOption.DUE_DATE -> filtered.sortedWith(
                 compareBy<TaskItem> { it.dueDateMillis ?: Long.MAX_VALUE }
+                    .thenBy { it.dueTimeMinutes ?: Int.MAX_VALUE }
                     .thenByDescending { it.priority.sortWeight }
             )
             TaskSortOption.PRIORITY -> filtered.sortedWith(
@@ -123,10 +129,15 @@ class TasksViewModel(
         description: String,
         status: TaskStatus,
         priority: TaskPriority,
-        dueDateMillis: Long?
+        dueDateMillis: Long?,
+        dueTimeMinutes: Int?,
+        reminderEnabled: Boolean
     ) {
         viewModelScope.launch {
-            taskRepository.createTask(userId, title, description, status, priority, dueDateMillis)
+            taskRepository.createTask(
+                userId, title, description, status, priority,
+                dueDateMillis, dueTimeMinutes, reminderEnabled
+            )
                 .onSuccess { _events.tryEmit(TasksEvent.TaskSaved) }
                 .onFailure { _events.tryEmit(TasksEvent.Error(it.message ?: "Save failed")) }
         }
@@ -138,37 +149,76 @@ class TasksViewModel(
         description: String,
         status: TaskStatus,
         priority: TaskPriority,
-        dueDateMillis: Long?
+        dueDateMillis: Long?,
+        dueTimeMinutes: Int?,
+        reminderEnabled: Boolean
     ) {
         viewModelScope.launch {
-            taskRepository.updateTask(userId, taskId, title, description, status, priority, dueDateMillis)
+            taskRepository.updateTask(
+                userId, taskId, title, description, status, priority,
+                dueDateMillis, dueTimeMinutes, reminderEnabled
+            )
                 .onSuccess { _events.tryEmit(TasksEvent.TaskSaved) }
                 .onFailure { _events.tryEmit(TasksEvent.Error(it.message ?: "Update failed")) }
         }
     }
 
     fun cycleTaskStatus(task: TaskItem) {
-        val nextStatus = task.status.next()
+        updateTaskStatusWithUndo(task, task.status.next())
+    }
+
+    fun toggleComplete(task: TaskItem) {
+        val target = if (task.status == TaskStatus.COMPLETED) TaskStatus.PENDING else TaskStatus.COMPLETED
+        updateTaskStatusWithUndo(task, target)
+    }
+
+    fun updateTaskStatusWithUndo(task: TaskItem, status: TaskStatus) {
+        if (task.status == status) return
+        val previous = task.status
         viewModelScope.launch {
-            taskRepository.updateStatus(userId, task.id, nextStatus)
-                .onSuccess { _events.tryEmit(TasksEvent.StatusUpdated(nextStatus)) }
+            taskRepository.updateStatus(userId, task.id, status)
+                .onSuccess { _events.tryEmit(TasksEvent.StatusUpdated(task.id, previous, status)) }
                 .onFailure { _events.tryEmit(TasksEvent.Error(it.message ?: "Status update failed")) }
         }
     }
 
-    fun updateTaskStatus(taskId: Long, status: TaskStatus) {
+    fun revertStatus(taskId: Long, previousStatus: TaskStatus) {
         viewModelScope.launch {
-            taskRepository.updateStatus(userId, taskId, status)
-                .onSuccess { _events.tryEmit(TasksEvent.StatusUpdated(status)) }
-                .onFailure { _events.tryEmit(TasksEvent.Error(it.message ?: "Status update failed")) }
+            taskRepository.updateStatus(userId, taskId, previousStatus)
         }
     }
 
     fun deleteTask(taskId: Long) {
         viewModelScope.launch {
             taskRepository.deleteTask(userId, taskId)
-                .onSuccess { _events.tryEmit(TasksEvent.TaskDeleted) }
+                .onSuccess { snapshot ->
+                    if (snapshot != null) _events.tryEmit(TasksEvent.TaskDeleted(snapshot))
+                }
                 .onFailure { _events.tryEmit(TasksEvent.Error(it.message ?: "Delete failed")) }
+        }
+    }
+
+    fun restoreTask(snapshot: TaskItem) {
+        viewModelScope.launch {
+            taskRepository.restoreTask(snapshot)
+        }
+    }
+
+    fun addSubtask(taskId: Long, title: String) {
+        viewModelScope.launch {
+            taskRepository.addSubtask(userId, taskId, title)
+        }
+    }
+
+    fun toggleSubtask(subtaskId: Long, isCompleted: Boolean) {
+        viewModelScope.launch {
+            taskRepository.toggleSubtask(userId, subtaskId, isCompleted)
+        }
+    }
+
+    fun deleteSubtask(subtaskId: Long) {
+        viewModelScope.launch {
+            taskRepository.deleteSubtask(userId, subtaskId)
         }
     }
 }

@@ -58,10 +58,15 @@ class TaskDetailViewModel(
         description: String,
         status: TaskStatus,
         priority: TaskPriority,
-        dueDateMillis: Long?
+        dueDateMillis: Long?,
+        dueTimeMinutes: Int?,
+        reminderEnabled: Boolean
     ) {
         viewModelScope.launch {
-            taskRepository.updateTask(userId, taskId, title, description, status, priority, dueDateMillis)
+            taskRepository.updateTask(
+                userId, taskId, title, description, status, priority,
+                dueDateMillis, dueTimeMinutes, reminderEnabled
+            )
                 .onSuccess { _events.tryEmit(TaskDetailEvent.Updated) }
         }
     }
@@ -70,6 +75,24 @@ class TaskDetailViewModel(
         viewModelScope.launch {
             taskRepository.deleteTask(userId, taskId)
                 .onSuccess { _events.tryEmit(TaskDetailEvent.Deleted) }
+        }
+    }
+
+    fun addSubtask(title: String) {
+        viewModelScope.launch {
+            taskRepository.addSubtask(userId, taskId, title)
+        }
+    }
+
+    fun toggleSubtask(subtaskId: Long, isCompleted: Boolean) {
+        viewModelScope.launch {
+            taskRepository.toggleSubtask(userId, subtaskId, isCompleted)
+        }
+    }
+
+    fun deleteSubtask(subtaskId: Long) {
+        viewModelScope.launch {
+            taskRepository.deleteSubtask(userId, subtaskId)
         }
     }
 }

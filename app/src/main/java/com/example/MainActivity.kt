@@ -31,6 +31,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
@@ -52,6 +53,7 @@ import androidx.navigation.toRoute
 import com.example.di.AppContainer
 import com.example.model.ThemeMode
 import com.example.model.UserProfile
+import com.example.notifications.TaskReminderReceiver
 import com.example.ui.auth.AuthScreen
 import com.example.ui.auth.AuthViewModel
 import com.example.ui.detail.TaskDetailScreen
@@ -70,6 +72,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        val initialTaskIdFromNotification = intent?.getLongExtra(
+            TaskReminderReceiver.EXTRA_TASK_ID,
+            -1L
+        )?.takeIf { it > 0L }
 
         val container = (application as TaskFlowApp).container
 
@@ -115,7 +122,8 @@ class MainActivity : ComponentActivity() {
                                 key(user.id) {
                                     AuthenticatedAppShell(
                                         user = user,
-                                        container = container
+                                        container = container,
+                                        initialTaskId = initialTaskIdFromNotification
                                     )
                                 }
                             }
@@ -135,7 +143,8 @@ private sealed interface SessionState {
 @Composable
 private fun AuthenticatedAppShell(
     user: UserProfile,
-    container: AppContainer
+    container: AppContainer,
+    initialTaskId: Long? = null
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -144,6 +153,12 @@ private fun AuthenticatedAppShell(
         currentDestination?.hasRoute<TaskDetailRoute>() == true
     val isProfileSelected = currentDestination?.hasRoute<ProfileRoute>() == true
     val isDetailRoute = currentDestination?.hasRoute<TaskDetailRoute>() == true
+
+    LaunchedEffect(initialTaskId) {
+        if (initialTaskId != null && initialTaskId > 0L) {
+            navController.navigate(TaskDetailRoute(initialTaskId))
+        }
+    }
 
     val navigateToTopLevel: (Any) -> Unit = { route ->
         navController.navigate(route) {
@@ -186,10 +201,16 @@ private fun AuthenticatedAppShell(
                             navController.navigate(TaskDetailRoute(taskId))
                         },
                         onCycleTaskStatus = tasksViewModel::cycleTaskStatus,
+                        onToggleComplete = tasksViewModel::toggleComplete,
+                        onRevertStatus = tasksViewModel::revertStatus,
                         onCreateTask = tasksViewModel::createTask,
                         onUpdateTask = tasksViewModel::updateTask,
-                        onUpdateTaskStatus = tasksViewModel::updateTaskStatus,
+                        onUpdateTaskStatus = tasksViewModel::updateTaskStatusWithUndo,
                         onDeleteTask = tasksViewModel::deleteTask,
+                        onRestoreTask = tasksViewModel::restoreTask,
+                        onAddSubtask = tasksViewModel::addSubtask,
+                        onToggleSubtask = tasksViewModel::toggleSubtask,
+                        onDeleteSubtask = tasksViewModel::deleteSubtask,
                         onAvatarClick = { navigateToTopLevel(ProfileRoute) }
                     )
                 }
@@ -211,7 +232,10 @@ private fun AuthenticatedAppShell(
                         onBack = { navController.popBackStack() },
                         onStatusSelected = detailViewModel::updateStatus,
                         onUpdateTask = detailViewModel::updateTask,
-                        onDeleteTask = detailViewModel::deleteTask
+                        onDeleteTask = detailViewModel::deleteTask,
+                        onAddSubtask = detailViewModel::addSubtask,
+                        onToggleSubtask = detailViewModel::toggleSubtask,
+                        onDeleteSubtask = detailViewModel::deleteSubtask
                     )
                 }
 
@@ -224,7 +248,8 @@ private fun AuthenticatedAppShell(
                                     initialUser = user,
                                     authRepository = container.authRepository,
                                     taskRepository = container.taskRepository,
-                                    sessionManager = container.sessionManager
+                                    sessionManager = container.sessionManager,
+                                    supabaseClient = container.supabaseClient
                                 )
                             }
                         }
@@ -235,6 +260,16 @@ private fun AuthenticatedAppShell(
                         events = profileViewModel.events,
                         onSaveProfile = profileViewModel::saveProfile,
                         onThemeModeChange = profileViewModel::setThemeMode,
+                        onBuildBackupJson = profileViewModel::buildBackupJson,
+                        onBackupExported = profileViewModel::onBackupExported,
+                        onBackupExportFailed = profileViewModel::onBackupExportFailed,
+                        onImportBackupJson = profileViewModel::importBackupJson,
+                        onSaveSupabaseConfig = profileViewModel::saveSupabaseConfig,
+                        onTestSupabaseConnection = profileViewModel::testSupabaseConnection,
+                        onSignInSupabase = profileViewModel::signInSupabase,
+                        onPushToSupabase = profileViewModel::pushToSupabase,
+                        onPullFromSupabase = profileViewModel::pullFromSupabase,
+                        onDisconnectSupabase = profileViewModel::disconnectSupabase,
                         onSignOut = profileViewModel::signOut
                     )
                 }

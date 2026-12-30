@@ -25,6 +25,8 @@ data class TaskEntity(
     val status: String,
     val priority: String,
     val dueDateMillis: Long? = null,
+    val dueTimeMinutes: Int? = null,
+    val reminderEnabled: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )

@@ -1,5 +1,10 @@
 package com.example.ui.components
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -18,7 +23,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -31,10 +39,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,9 +54,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.example.R
 import com.example.model.TaskItem
 import com.example.model.TaskPriority
@@ -61,10 +75,13 @@ fun TaskEditorSheet(
         description: String,
         status: TaskStatus,
         priority: TaskPriority,
-        dueDateMillis: Long?
+        dueDateMillis: Long?,
+        dueTimeMinutes: Int?,
+        reminderEnabled: Boolean
     ) -> Unit
 ) {
     val isEditing = initialTask != null
+    val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val semantic = LocalTaskFlowColors.current
 
@@ -73,8 +90,24 @@ fun TaskEditorSheet(
     var status by remember(initialTask?.id) { mutableStateOf(initialTask?.status ?: TaskStatus.PENDING) }
     var priority by remember(initialTask?.id) { mutableStateOf(initialTask?.priority ?: TaskPriority.MEDIUM) }
     var dueDateMillis by remember(initialTask?.id) { mutableStateOf(initialTask?.dueDateMillis) }
+    var dueTimeMinutes by remember(initialTask?.id) { mutableStateOf(initialTask?.dueTimeMinutes) }
+    var reminderEnabled by remember(initialTask?.id) { mutableStateOf(initialTask?.reminderEnabled ?: false) }
     var showTitleError by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
+    var permissionDeniedNote by remember { mutableStateOf(false) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            permissionDeniedNote = false
+            reminderEnabled = true
+        } else {
+            permissionDeniedNote = true
+            reminderEnabled = true
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -139,8 +172,8 @@ fun TaskEditorSheet(
                 onValueChange = { description = it },
                 label = { Text(stringResource(R.string.editor_label_description)) },
                 placeholder = { Text(stringResource(R.string.editor_hint_description)) },
-                minLines = 3,
-                maxLines = 5,
+                minLines = 2,
+                maxLines = 4,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -203,6 +236,7 @@ fun TaskEditorSheet(
                 }
             }
 
+            // Due Date & Time
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = stringResource(R.string.editor_label_due_date),
@@ -221,11 +255,7 @@ fun TaskEditorSheet(
                             .weight(1f)
                             .testTag("editor_pick_date_button")
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.CalendarToday,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        Icon(Icons.Outlined.CalendarToday, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = dueDateMillis?.let { DateFormatter.formatMediumDate(it) }
@@ -234,7 +264,11 @@ fun TaskEditorSheet(
                     }
                     if (dueDateMillis != null) {
                         IconButton(
-                            onClick = { dueDateMillis = null },
+                            onClick = {
+                                dueDateMillis = null
+                                dueTimeMinutes = null
+                                reminderEnabled = false
+                            },
                             modifier = Modifier.testTag("editor_clear_date_button")
                         ) {
                             Icon(
@@ -243,6 +277,107 @@ fun TaskEditorSheet(
                             )
                         }
                     }
+                }
+
+                if (dueDateMillis != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { showTimePicker = true },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("editor_pick_time_button")
+                        ) {
+                            Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = dueTimeMinutes?.let { DateFormatter.formatTimeOfDay(it) }
+                                    ?: stringResource(R.string.editor_pick_time)
+                            )
+                        }
+                        if (dueTimeMinutes != null) {
+                            IconButton(
+                                onClick = { dueTimeMinutes = null },
+                                modifier = Modifier.testTag("editor_clear_time_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = stringResource(R.string.editor_clear_time)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Local Reminder Toggle
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.NotificationsActive,
+                        contentDescription = null,
+                        tint = if (reminderEnabled && dueDateMillis != null) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.editor_label_reminder),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        if (dueDateMillis == null) {
+                            Text(
+                                text = stringResource(R.string.editor_reminder_helper_no_date),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else if (permissionDeniedNote) {
+                            Text(
+                                text = stringResource(R.string.editor_reminder_permission_denied),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                    Switch(
+                        checked = reminderEnabled && dueDateMillis != null,
+                        enabled = dueDateMillis != null,
+                        onCheckedChange = { enabled ->
+                            if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                val hasPerm = ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (!hasPerm) {
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    permissionDeniedNote = false
+                                    reminderEnabled = true
+                                }
+                            } else {
+                                reminderEnabled = enabled
+                            }
+                        },
+                        modifier = Modifier.testTag("editor_reminder_switch")
+                    )
                 }
             }
 
@@ -267,7 +402,15 @@ fun TaskEditorSheet(
                         if (title.isBlank()) {
                             showTitleError = true
                         } else {
-                            onSave(title.trim(), description.trim(), status, priority, dueDateMillis)
+                            onSave(
+                                title.trim(),
+                                description.trim(),
+                                status,
+                                priority,
+                                dueDateMillis,
+                                if (dueDateMillis != null) dueTimeMinutes else null,
+                                dueDateMillis != null && reminderEnabled
+                            )
                         }
                     },
                     shape = RoundedCornerShape(14.dp),
@@ -314,5 +457,32 @@ fun TaskEditorSheet(
         ) {
             DatePicker(state = datePickerState)
         }
+    }
+
+    if (showTimePicker) {
+        val timePickerState = rememberTimePickerState(
+            initialHour = (dueTimeMinutes ?: (9 * 60)) / 60,
+            initialMinute = (dueTimeMinutes ?: 0) % 60
+        )
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            title = { Text(stringResource(R.string.editor_label_due_time)) },
+            text = { TimePicker(state = timePickerState) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        dueTimeMinutes = timePickerState.hour * 60 + timePickerState.minute
+                        showTimePicker = false
+                    }
+                ) {
+                    Text(stringResource(R.string.editor_action_save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTimePicker = false }) {
+                    Text(stringResource(R.string.editor_action_cancel))
+                }
+            }
+        )
     }
 }

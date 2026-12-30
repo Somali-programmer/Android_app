@@ -136,4 +136,70 @@
     <string name="profile_sign_out_message">Your tasks remain safely stored on this device for when you sign back in.</string>
     <string name="profile_sign_out_confirm">Sign out</string>
     <string name="profile_sign_out_cancel">Stay signed in</string>
+
+    <!-- Notifications & Reminders -->
+    <string name="notification_channel_name">Task Reminders</string>
+    <string name="notification_channel_desc">Optional reminders for tasks with due dates and times</string>
+    <string name="notification_default_title">Task reminder</string>
+    <string name="notification_default_body">A scheduled task is due now.</string>
+    <string name="editor_label_due_time">Due time</string>
+    <string name="editor_pick_time">Choose time</string>
+    <string name="editor_clear_time">Remove time</string>
+    <string name="editor_label_reminder">Remind me</string>
+    <string name="editor_reminder_helper_no_date">Pick a due date first to enable reminders.</string>
+    <string name="editor_reminder_permission_denied">Notification permission denied. Reminder will be saved without system alerts.</string>
+    <string name="detail_reminder_label">Reminder</string>
+    <string name="detail_reminder_on">Enabled</string>
+    <string name="detail_reminder_off">Off</string>
+
+    <!-- Subtasks & Checklists -->
+    <string name="subtasks_section_title">Checklist</string>
+    <string name="subtasks_progress">%1$d of %2$d done</string>
+    <string name="subtasks_add_placeholder">Add a step…</string>
+    <string name="subtasks_add_desc">Add subtask</string>
+    <string name="subtasks_delete_desc">Remove subtask</string>
+    <string name="subtasks_empty_hint">Break this task into smaller steps to track progress.</string>
+
+    <!-- Swipe & Undo -->
+    <string name="action_undo">Undo</string>
+    <string name="swipe_complete_label">Complete</string>
+    <string name="swipe_reopen_label">Reopen</string>
+    <string name="swipe_delete_label">Delete</string>
+
+    <!-- Backup & Restore -->
+    <string name="profile_section_backup">Backup &amp; restore</string>
+    <string name="profile_backup_body">Export your tasks, checklists, and reminder settings as a JSON file, or import a previous backup.</string>
+    <string name="profile_action_export_json">Export JSON</string>
+    <string name="profile_action_import_json">Import JSON</string>
+    <string name="backup_export_success">Exported %1$d tasks to JSON</string>
+    <string name="backup_export_failed">Export failed: %1$s</string>
+    <string name="backup_import_success">Imported %1$d tasks and %2$d subtasks</string>
+    <string name="backup_import_failed">Import failed: %1$s</string>
+
+    <!-- Supabase REST Sync -->
+    <string name="profile_section_supabase">Supabase REST backend</string>
+    <string name="supabase_status_local">Local only</string>
+    <string name="supabase_status_configured">Configured</string>
+    <string name="supabase_status_signed_in">Synced account</string>
+    <string name="supabase_body">Connect your own Supabase project URL and anon key to sync tasks and subtasks over REST.</string>
+    <string name="supabase_action_configure">Configure</string>
+    <string name="supabase_action_test">Test connection</string>
+    <string name="supabase_action_sync_push">Push tasks</string>
+    <string name="supabase_action_sync_pull">Pull tasks</string>
+    <string name="supabase_action_save">Save config</string>
+    <string name="supabase_action_disconnect">Disconnect</string>
+    <string name="supabase_label_url">Project URL</string>
+    <string name="supabase_hint_url">https://your-project.supabase.co</string>
+    <string name="supabase_label_anon_key">Anon / Publishable Key</string>
+    <string name="supabase_label_email">Supabase email</string>
+    <string name="supabase_label_password">Supabase password</string>
+    <string name="supabase_action_sign_in">Sign in to Supabase</string>
+    <string name="supabase_last_sync">Last sync: %1$s</string>
+    <string name="supabase_saved_msg">Supabase configuration saved</string>
+    <string name="supabase_push_success">Pushed %1$d tasks and %2$d subtasks</string>
+    <string name="supabase_pull_success">Pulled %1$d tasks from Supabase</string>
+    <string name="supabase_auth_required">Sign in to your Supabase account first to sync tasks.</string>
+    <string name="supabase_sign_in_success">Connected as %1$s</string>
+    <string name="supabase_disconnected_msg">Switched back to local-only mode</string>
+    <string name="supabase_schema_hint">Run supabase/schema.sql in your Supabase SQL Editor to create tables and RLS policies.</string>
 </resources>

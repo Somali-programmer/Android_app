@@ -1,6 +1,8 @@
 package com.example.ui.detail
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,26 +20,35 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Update
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -53,10 +64,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.TaskItem
@@ -79,8 +94,11 @@ fun TaskDetailScreen(
     events: Flow<TaskDetailEvent>,
     onBack: () -> Unit,
     onStatusSelected: (TaskStatus) -> Unit,
-    onUpdateTask: (String, String, TaskStatus, TaskPriority, Long?) -> Unit,
+    onUpdateTask: (String, String, TaskStatus, TaskPriority, Long?, Int?, Boolean) -> Unit,
     onDeleteTask: () -> Unit,
+    onAddSubtask: (String) -> Unit,
+    onToggleSubtask: (Long, Boolean) -> Unit,
+    onDeleteSubtask: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
@@ -198,6 +216,9 @@ fun TaskDetailScreen(
                     onStatusSelected = onStatusSelected,
                     onEditClick = { showEditSheet = true },
                     onDeleteConfirmed = onDeleteTask,
+                    onAddSubtask = onAddSubtask,
+                    onToggleSubtask = onToggleSubtask,
+                    onDeleteSubtask = onDeleteSubtask,
                     showEmbeddedDeleteDialog = false,
                     onRequestDelete = { showDeleteDialog = true },
                     modifier = Modifier
@@ -212,8 +233,8 @@ fun TaskDetailScreen(
         TaskEditorSheet(
             initialTask = loadedTask,
             onDismiss = { showEditSheet = false },
-            onSave = { title, desc, status, priority, dueDate ->
-                onUpdateTask(title, desc, status, priority, dueDate)
+            onSave = { title, desc, status, priority, dueDate, dueTime, reminder ->
+                onUpdateTask(title, desc, status, priority, dueDate, dueTime, reminder)
                 showEditSheet = false
             }
         )
@@ -238,12 +259,16 @@ fun TaskDetailPane(
     onStatusSelected: (TaskStatus) -> Unit,
     onEditClick: () -> Unit,
     onDeleteConfirmed: () -> Unit,
+    onAddSubtask: (String) -> Unit,
+    onToggleSubtask: (Long, Boolean) -> Unit,
+    onDeleteSubtask: (Long) -> Unit,
     modifier: Modifier = Modifier,
     showEmbeddedDeleteDialog: Boolean = true,
     onRequestDelete: (() -> Unit)? = null
 ) {
     val semantic = LocalTaskFlowColors.current
     var showLocalDeleteDialog by remember { mutableStateOf(false) }
+    var newSubtaskTitle by remember { mutableStateOf("") }
 
     Column(
         modifier = modifier
@@ -251,7 +276,6 @@ fun TaskDetailPane(
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Title & Badges
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -267,7 +291,7 @@ fun TaskDetailPane(
             )
         }
 
-        // Interactive Status Selector
+        // Status Selector
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -306,6 +330,149 @@ fun TaskDetailPane(
                                 selectedLeadingIconColor = semantic.colorFor(status)
                             ),
                             modifier = Modifier.testTag("detail_status_${status.storageKey.lowercase()}")
+                        )
+                    }
+                }
+            }
+        }
+
+        // Checklist / Subtasks Card
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.subtasks_section_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (task.totalSubtasksCount > 0) {
+                        Text(
+                            text = stringResource(
+                                R.string.subtasks_progress,
+                                task.completedSubtasksCount,
+                                task.totalSubtasksCount
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+
+                if (task.totalSubtasksCount > 0) {
+                    val progress by animateFloatAsState(
+                        targetValue = task.completedSubtasksCount.toFloat() / task.totalSubtasksCount.toFloat(),
+                        animationSpec = spring(),
+                        label = "subtask_progress"
+                    )
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        strokeCap = StrokeCap.Round,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(50))
+                    )
+                }
+
+                if (task.subtasks.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.subtasks_empty_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        task.subtasks.forEach { subtask ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Checkbox(
+                                    checked = subtask.isCompleted,
+                                    onCheckedChange = { checked ->
+                                        onToggleSubtask(subtask.id, checked)
+                                    },
+                                    modifier = Modifier.testTag("subtask_checkbox_${subtask.id}")
+                                )
+                                Text(
+                                    text = subtask.title,
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        textDecoration = if (subtask.isCompleted) {
+                                            TextDecoration.LineThrough
+                                        } else TextDecoration.None
+                                    ),
+                                    color = if (subtask.isCompleted) {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(
+                                    onClick = { onDeleteSubtask(subtask.id) },
+                                    modifier = Modifier.testTag("subtask_delete_${subtask.id}")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Close,
+                                        contentDescription = stringResource(R.string.subtasks_delete_desc),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = newSubtaskTitle,
+                        onValueChange = { newSubtaskTitle = it },
+                        placeholder = { Text(stringResource(R.string.subtasks_add_placeholder)) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(
+                            onDone = {
+                                if (newSubtaskTitle.isNotBlank()) {
+                                    onAddSubtask(newSubtaskTitle)
+                                    newSubtaskTitle = ""
+                                }
+                            }
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("subtask_input")
+                    )
+                    FilledIconButton(
+                        onClick = {
+                            if (newSubtaskTitle.isNotBlank()) {
+                                onAddSubtask(newSubtaskTitle)
+                                newSubtaskTitle = ""
+                            }
+                        },
+                        enabled = newSubtaskTitle.isNotBlank(),
+                        modifier = Modifier.testTag("subtask_add_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = stringResource(R.string.subtasks_add_desc)
                         )
                     }
                 }
@@ -365,8 +532,20 @@ fun TaskDetailPane(
                 MetadataRow(
                     icon = Icons.Outlined.CalendarToday,
                     label = stringResource(R.string.detail_due_label),
-                    value = task.dueDateMillis?.let { DateFormatter.formatMediumDate(it) }
-                        ?: stringResource(R.string.tasks_no_due_date)
+                    value = task.dueDateMillis?.let { dateMillis ->
+                        val datePart = DateFormatter.formatMediumDate(dateMillis)
+                        val timePart = task.dueTimeMinutes?.let { " · ${DateFormatter.formatTimeOfDay(it)}" } ?: ""
+                        "$datePart$timePart"
+                    } ?: stringResource(R.string.tasks_no_due_date)
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                MetadataRow(
+                    icon = Icons.Outlined.NotificationsActive,
+                    label = stringResource(R.string.detail_reminder_label),
+                    value = stringResource(
+                        if (task.reminderEnabled && task.dueDateMillis != null) R.string.detail_reminder_on
+                        else R.string.detail_reminder_off
+                    )
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 MetadataRow(
@@ -383,7 +562,7 @@ fun TaskDetailPane(
             }
         }
 
-        // Bottom Actions
+        // Actions
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)

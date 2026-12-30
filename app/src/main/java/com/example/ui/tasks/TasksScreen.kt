@@ -1,6 +1,7 @@
 package com.example.ui.tasks
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
@@ -19,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -28,13 +28,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Undo
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -45,12 +49,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -83,6 +92,7 @@ import com.example.ui.detail.TaskDetailPane
 import com.example.ui.theme.LocalTaskFlowColors
 import kotlinx.coroutines.flow.Flow
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TasksScreen(
     user: UserProfile,
@@ -94,10 +104,16 @@ fun TasksScreen(
     onResetFilters: () -> Unit,
     onOpenTaskDetail: (Long) -> Unit,
     onCycleTaskStatus: (TaskItem) -> Unit,
-    onCreateTask: (String, String, TaskStatus, TaskPriority, Long?) -> Unit,
-    onUpdateTask: (Long, String, String, TaskStatus, TaskPriority, Long?) -> Unit,
-    onUpdateTaskStatus: (Long, TaskStatus) -> Unit,
+    onToggleComplete: (TaskItem) -> Unit,
+    onRevertStatus: (Long, TaskStatus) -> Unit,
+    onCreateTask: (String, String, TaskStatus, TaskPriority, Long?, Int?, Boolean) -> Unit,
+    onUpdateTask: (Long, String, String, TaskStatus, TaskPriority, Long?, Int?, Boolean) -> Unit,
+    onUpdateTaskStatus: (TaskItem, TaskStatus) -> Unit,
     onDeleteTask: (Long) -> Unit,
+    onRestoreTask: (TaskItem) -> Unit,
+    onAddSubtask: (Long, String) -> Unit,
+    onToggleSubtask: (Long, Boolean) -> Unit,
+    onDeleteSubtask: (Long) -> Unit,
     onAvatarClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -112,24 +128,34 @@ fun TasksScreen(
             when (event) {
                 is TasksEvent.StatusUpdated -> {
                     val statusLabel = context.getString(
-                        when (event.status) {
+                        when (event.newStatus) {
                             TaskStatus.PENDING -> R.string.status_pending
                             TaskStatus.IN_PROGRESS -> R.string.status_in_progress
                             TaskStatus.COMPLETED -> R.string.status_completed
                         }
                     )
-                    snackbarHostState.showSnackbar(
-                        context.getString(R.string.tasks_status_updated, statusLabel)
+                    val result = snackbarHostState.showSnackbar(
+                        message = context.getString(R.string.tasks_status_updated, statusLabel),
+                        actionLabel = context.getString(R.string.action_undo),
+                        duration = SnackbarDuration.Short
                     )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        onRevertStatus(event.taskId, event.previousStatus)
+                    }
                 }
                 TasksEvent.TaskSaved -> snackbarHostState.showSnackbar(
                     context.getString(R.string.tasks_task_saved)
                 )
-                TasksEvent.TaskDeleted -> {
-                    selectedTaskIdForPane = null
-                    snackbarHostState.showSnackbar(
-                        context.getString(R.string.tasks_task_deleted)
+                is TasksEvent.TaskDeleted -> {
+                    if (selectedTaskIdForPane == event.snapshot.id) selectedTaskIdForPane = null
+                    val result = snackbarHostState.showSnackbar(
+                        message = context.getString(R.string.tasks_task_deleted),
+                        actionLabel = context.getString(R.string.action_undo),
+                        duration = SnackbarDuration.Long
                     )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        onRestoreTask(event.snapshot)
+                    }
                 }
                 is TasksEvent.Error -> snackbarHostState.showSnackbar(event.message)
             }
@@ -171,6 +197,8 @@ fun TasksScreen(
                         onResetFilters = onResetFilters,
                         onTaskClick = { selectedTaskIdForPane = it.id },
                         onCycleTaskStatus = onCycleTaskStatus,
+                        onSwipeComplete = onToggleComplete,
+                        onSwipeDelete = { onDeleteTask(it.id) },
                         onAvatarClick = onAvatarClick,
                         modifier = Modifier
                             .weight(0.46f)
@@ -185,9 +213,12 @@ fun TasksScreen(
                         if (selectedTask != null) {
                             TaskDetailPane(
                                 task = selectedTask,
-                                onStatusSelected = { onUpdateTaskStatus(selectedTask.id, it) },
+                                onStatusSelected = { onUpdateTaskStatus(selectedTask, it) },
                                 onEditClick = { editingTask = selectedTask },
                                 onDeleteConfirmed = { onDeleteTask(selectedTask.id) },
+                                onAddSubtask = { title -> onAddSubtask(selectedTask.id, title) },
+                                onToggleSubtask = onToggleSubtask,
+                                onDeleteSubtask = onDeleteSubtask,
                                 modifier = Modifier.fillMaxSize()
                             )
                         } else {
@@ -210,6 +241,8 @@ fun TasksScreen(
                         onResetFilters = onResetFilters,
                         onTaskClick = { onOpenTaskDetail(it.id) },
                         onCycleTaskStatus = onCycleTaskStatus,
+                        onSwipeComplete = onToggleComplete,
+                        onSwipeDelete = { onDeleteTask(it.id) },
                         onAvatarClick = onAvatarClick,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -225,8 +258,8 @@ fun TasksScreen(
         TaskEditorSheet(
             initialTask = null,
             onDismiss = { showCreateSheet = false },
-            onSave = { title, desc, status, priority, dueDate ->
-                onCreateTask(title, desc, status, priority, dueDate)
+            onSave = { title, desc, status, priority, dueDate, dueTime, reminder ->
+                onCreateTask(title, desc, status, priority, dueDate, dueTime, reminder)
                 showCreateSheet = false
             }
         )
@@ -236,14 +269,15 @@ fun TasksScreen(
         TaskEditorSheet(
             initialTask = task,
             onDismiss = { editingTask = null },
-            onSave = { title, desc, status, priority, dueDate ->
-                onUpdateTask(task.id, title, desc, status, priority, dueDate)
+            onSave = { title, desc, status, priority, dueDate, dueTime, reminder ->
+                onUpdateTask(task.id, title, desc, status, priority, dueDate, dueTime, reminder)
                 editingTask = null
             }
         )
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TasksListContent(
     user: UserProfile,
@@ -255,18 +289,20 @@ private fun TasksListContent(
     onResetFilters: () -> Unit,
     onTaskClick: (TaskItem) -> Unit,
     onCycleTaskStatus: (TaskItem) -> Unit,
+    onSwipeComplete: (TaskItem) -> Unit,
+    onSwipeDelete: (TaskItem) -> Unit,
     onAvatarClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val firstName = user.fullName.trim().substringBefore(" ").ifEmpty { user.fullName }
     var sortMenuExpanded by remember { mutableStateOf(false) }
+    val semantic = LocalTaskFlowColors.current
 
     LazyColumn(
         modifier = modifier,
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Header row
         item(key = "header") {
             Row(
                 modifier = Modifier
@@ -296,12 +332,10 @@ private fun TasksListContent(
             }
         }
 
-        // Progress Summary Card
         item(key = "progress_card") {
             ProgressSummaryCard(uiState = uiState)
         }
 
-        // Search + Sort bar
         item(key = "search_sort") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -312,9 +346,7 @@ private fun TasksListContent(
                     value = uiState.searchQuery,
                     onValueChange = onSearchQueryChange,
                     placeholder = { Text(stringResource(R.string.tasks_search_placeholder)) },
-                    leadingIcon = {
-                        Icon(Icons.Outlined.Search, contentDescription = null)
-                    },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                     trailingIcon = {
                         if (uiState.searchQuery.isNotEmpty()) {
                             IconButton(
@@ -387,7 +419,6 @@ private fun TasksListContent(
             }
         }
 
-        // Status filter chips
         item(key = "status_filters") {
             StatusFilterRow(
                 selectedStatus = uiState.selectedStatus,
@@ -399,7 +430,6 @@ private fun TasksListContent(
             )
         }
 
-        // Task items or states
         if (uiState.isLoading) {
             item(key = "loading") {
                 Box(
@@ -423,12 +453,79 @@ private fun TasksListContent(
                 items = uiState.visibleTasks,
                 key = { it.id }
             ) { task ->
-                TaskCard(
-                    task = task,
-                    isSelected = task.id == selectedTaskId,
-                    onClick = { onTaskClick(task) },
-                    onCycleStatus = { onCycleTaskStatus(task) }
+                val dismissState = rememberSwipeToDismissBoxState(
+                    confirmValueChange = { value ->
+                        when (value) {
+                            SwipeToDismissBoxValue.StartToEnd -> {
+                                onSwipeComplete(task)
+                                false
+                            }
+                            SwipeToDismissBoxValue.EndToStart -> {
+                                onSwipeDelete(task)
+                                true
+                            }
+                            SwipeToDismissBoxValue.Settled -> false
+                        }
+                    }
                 )
+
+                SwipeToDismissBox(
+                    state = dismissState,
+                    modifier = Modifier
+                        .animateItem()
+                        .clip(RoundedCornerShape(18.dp)),
+                    backgroundContent = {
+                        val direction = dismissState.dismissDirection
+                        val bgColor by animateColorAsState(
+                            targetValue = when (direction) {
+                                SwipeToDismissBoxValue.StartToEnd -> semantic.completedContainer
+                                SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.errorContainer
+                                SwipeToDismissBoxValue.Settled -> MaterialTheme.colorScheme.surfaceContainerLow
+                            },
+                            label = "swipe_bg"
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(bgColor)
+                                .padding(horizontal = 20.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = when (direction) {
+                                SwipeToDismissBoxValue.StartToEnd -> Arrangement.Start
+                                SwipeToDismissBoxValue.EndToStart -> Arrangement.End
+                                SwipeToDismissBoxValue.Settled -> Arrangement.Center
+                            }
+                        ) {
+                            if (direction == SwipeToDismissBoxValue.StartToEnd) {
+                                Icon(
+                                    imageVector = if (task.status == TaskStatus.COMPLETED) {
+                                        Icons.Rounded.Undo
+                                    } else {
+                                        Icons.Rounded.CheckCircle
+                                    },
+                                    contentDescription = stringResource(
+                                        if (task.status == TaskStatus.COMPLETED) R.string.swipe_reopen_label
+                                        else R.string.swipe_complete_label
+                                    ),
+                                    tint = semantic.completed
+                                )
+                            } else if (direction == SwipeToDismissBoxValue.EndToStart) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Delete,
+                                    contentDescription = stringResource(R.string.swipe_delete_label),
+                                    tint = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                            }
+                        }
+                    }
+                ) {
+                    TaskCard(
+                        task = task,
+                        isSelected = task.id == selectedTaskId,
+                        onClick = { onTaskClick(task) },
+                        onCycleStatus = { onCycleTaskStatus(task) }
+                    )
+                }
             }
         }
     }

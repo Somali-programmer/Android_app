@@ -27,6 +27,14 @@ object DateFormatter {
 
     fun formatMonthYear(millis: Long): String = monthYearFormat.format(Date(millis))
 
+    fun formatTimeOfDay(totalMinutes: Int): String {
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, totalMinutes / 60)
+            set(Calendar.MINUTE, totalMinutes % 60)
+        }
+        return SimpleDateFormat("h:mm a", Locale.getDefault()).format(cal.time)
+    }
+
     fun isSameLocalDay(aMillis: Long, bMillis: Long): Boolean {
         val a = Calendar.getInstance().apply { timeInMillis = aMillis }
         val b = Calendar.getInstance().apply { timeInMillis = bMillis }
